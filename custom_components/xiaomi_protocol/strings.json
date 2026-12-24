@@ -1,0 +1,64 @@
+{
+  "config": {
+    "flow_title": "{name} ({host})",
+    "step": {
+      "user": {
+        "title": "Xiaomi Protocol device",
+        "description": "You will need the 32-character API Token (see the Home Assistant Xiaomi Miio documentation for retrieval instructions). Note that this API Token is different from the key used by the Xiaomi Aqara integration.",
+        "data": {
+          "host": "IP Address",
+          "token": "API Token",
+          "name": "Name of the device"
+        }
+      },
+      "device": {
+        "title": "Xiaomi Protocol device",
+        "description": "You will need the 32-character API Token (see the Home Assistant Xiaomi Miio documentation for retrieval instructions). Note that this API Token is different from the key used by the Xiaomi Aqara integration.",
+        "data": {
+          "host": "IP Address",
+          "token": "API Token",
+          "name": "Name of the device"
+        }
+      },
+      "dhcp_discovery": {
+        "title": "Xiaomi Protocol device",
+        "description": "You will need the 32-character API Token (see the Home Assistant Xiaomi Miio documentation for retrieval instructions).\nDHCP discovery hostname: {name}",
+        "data": {
+          "host": "IP Address",
+          "token": "API Token",
+          "name": "Name of the device"
+        }
+      },
+      "current_sensor": {
+        "title": "Environmental Sensors Configuration",
+        "description": "Please specify the entity IDs of temperature and humidity sensors located in the same area as the air conditioner controlled by this AC Partner. These fields are optional and are only used for display purposes in the climate UI.",
+        "data": {
+          "temp_sensor": "Temperature Sensor Entity ID",
+          "humidity_sensor": "Humidity Sensor Entity ID"
+        }
+      },
+      "fun_con": {
+        "title": "Function Configuration",
+        "description": "Please specify the entity IDs of temperature and humidity sensors located in the same area as the air conditioner controlled by this AC Partner. These fields are optional and are only used for display purposes in the climate UI.",
+        "data": {
+          "temp_sensor": "Temperature Sensor Entity ID",
+          "humidity_sensor": "Humidity Sensor Entity ID",
+          "has_heating": "Heating Function"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Failed to connect (host:{host})",
+      "unknown_device": "The device (host:{host}, model:{model}) is not supported, unable to set up via config flow.",
+      "wrong_token": "Checksum error, wrong token (host:{host})"
+    },
+    "abort": {
+      "already_configured": "Device is already configured.",
+      "already_in_progress": "Configuration flow is already in progress.",
+      "incomplete_info": "Incomplete information to set up device, no host or token supplied.",
+      "not_lan_miot": "Device is not (yet) supported by Xiaomi Protocol.",
+      "unknown": "Unexpected error.",
+      "not_supported": "Device is not (yet) supported by Xiaomi Protocol."
+    }
+  }
+}

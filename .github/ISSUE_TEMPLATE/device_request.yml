@@ -1,0 +1,37 @@
+name: New Device Support Request
+description: Request support for a Xiaomi miio or MIoT local device
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Want to add a new Xiaomi local protocol device? Please provide the model ID and its protocol properties below.
+        **Security Reminder:** Never post your 32-character device API Token.
+
+  - type: input
+    id: device_model
+    attributes:
+      label: Device Model ID
+      description: Exact miio/MIoT model identifier.
+      placeholder: "e.g., zhimi.fan.v3"
+    validations:
+      required: true
+
+  - type: dropdown
+    id: protocol
+    attributes:
+      label: Protocol Type
+      options:
+        - MIoT
+        - miio
+        - Not sure
+    validations:
+      required: true
+
+  - type: textarea
+    id: spec_info
+    attributes:
+      label: MIoT Spec Link or miio Status Output
+      description: Link to miot-spec.org specification or sanitized output from `miiocli` / device status polling.
+    validations:
+      required: true

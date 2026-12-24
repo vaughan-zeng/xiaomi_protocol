@@ -1,0 +1,59 @@
+{
+  "domain": "xiaomi_protocol",
+  "name": "Xiaomi Protocol",
+  "codeowners": [
+    "@vaughan-zeng"
+  ],
+  "config_flow": true,
+  "dependencies": [
+    "ffmpeg"
+  ],
+  "dhcp": [
+    {
+      "registered_devices": true
+    },
+    {
+      "macaddress": "10B713*"
+    },
+    {
+      "macaddress": "40313C*"
+    },
+    {
+      "macaddress": "44237C*"
+    },
+    {
+      "macaddress": "58B623*"
+    },
+    {
+      "macaddress": "5CE50C*"
+    },
+    {
+      "macaddress": "6490C1*"
+    },
+    {
+      "macaddress": "68ABBC*"
+    },
+    {
+      "macaddress": "7811DC*"
+    },
+    {
+      "macaddress": "B460ED*"
+    },
+    {
+      "macaddress": "CC4D75*"
+    },
+    {
+      "macaddress": "E84A54*"
+    }
+  ],
+  "documentation": "https://github.com/vaughan-zeng/xiaomi_protocol",
+  "integration_type": "hub",
+  "iot_class": "local_polling",
+  "issue_tracker": "https://github.com/vaughan-zeng/xiaomi_protocol/issues",
+  "requirements": [
+    "construct>=2.10.68",
+    "python-miio>=0.5.12",
+    "micloud>=0.5"
+  ],
+  "version": "2026.12.24"
+}

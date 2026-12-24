@@ -1,0 +1,48 @@
+name: Bug Report
+description: Report a bug or unexpected behavior in Xiaomi Protocol
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for reporting an issue!
+        **Security Reminder:** Before submitting logs or screenshots, please **redact your 32-character device API Token** and any private credentials.
+
+  - type: input
+    id: ha_version
+    attributes:
+      label: Home Assistant Version
+      placeholder: "e.g., 2026.12.0"
+    validations:
+      required: true
+
+  - type: input
+    id: integration_version
+    attributes:
+      label: Xiaomi Protocol Version
+      placeholder: "e.g., 2026.12.23.1"
+    validations:
+      required: true
+
+  - type: input
+    id: device_model
+    attributes:
+      label: Device Model
+      placeholder: "e.g., lumi.acpartner.v3, roborock.vacuum.a23"
+    validations:
+      required: true
+
+  - type: textarea
+    id: description
+    attributes:
+      label: Description & Steps to Reproduce
+      description: Clearly describe what happened and what you expected to happen.
+    validations:
+      required: true
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: Relevant Debug Logs (Token Redacted!)
+      description: Paste relevant logs from `custom_components.xiaomi_protocol`. Remove your 32-char token before posting.
+      render: text

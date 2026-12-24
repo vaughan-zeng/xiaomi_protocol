@@ -1,0 +1,64 @@
+{
+  "config": {
+    "flow_title": "{name} ({host})",
+    "step": {
+      "user": {
+        "title": "Xiaomi Protocol 设备",
+        "description": "需要设备的 32 位 API Token（获取方式请参考 Home Assistant 官方 Xiaomi Miio 文档）。",
+        "data": {
+          "host": "设备 IP 地址",
+          "token": "API Token",
+          "name": "设备名称"
+        }
+      },
+      "device": {
+        "title": "Xiaomi Protocol 设备",
+        "description": "需要设备的 32 位 API Token（获取方式请参考 Home Assistant 官方 Xiaomi Miio 文档）。",
+        "data": {
+          "host": "设备 IP 地址",
+          "token": "API Token",
+          "name": "设备名称"
+        }
+      },
+      "dhcp_discovery": {
+        "title": "Xiaomi Protocol 设备",
+        "description": "需要设备的 32 位 API Token（获取方式请参考 Home Assistant 官方 Xiaomi Miio 文档）。\nDHCP 发现主机名：{name}",
+        "data": {
+          "host": "设备 IP 地址",
+          "token": "API Token",
+          "name": "设备名称"
+        }
+      },
+      "current_sensor": {
+        "title": "环境传感器配置",
+        "description": "请填写与该空调伴侣同区域内的温湿度传感器实体 ID（可选，仅用于空调卡片界面显示，不影响实际控制逻辑）。",
+        "data": {
+          "temp_sensor": "温度传感器实体 ID",
+          "humidity_sensor": "湿度传感器实体 ID"
+        }
+      },
+      "fun_con": {
+        "title": "功能配置",
+        "description": "请填写与该空调伴侣同区域内的温湿度传感器实体 ID 及是否支持制热（可选，温湿度传感器仅用于界面显示）。",
+        "data": {
+          "temp_sensor": "温度传感器实体 ID",
+          "humidity_sensor": "湿度传感器实体 ID",
+          "has_heating": "制热功能"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "连接设备失败 (host:{host})",
+      "unknown_device": "不支持的设备型号 (host:{host}, model:{model})，无法通过此集成配置。",
+      "wrong_token": "校验失败，Token 错误 (host:{host})"
+    },
+    "abort": {
+      "already_configured": "该设备已配置。",
+      "already_in_progress": "配置流程正在进行中。",
+      "incomplete_info": "配置信息不完整，缺少 IP 或 Token。",
+      "not_lan_miot": "Xiaomi Protocol 暂不支持该设备。",
+      "unknown": "发生未知错误。",
+      "not_supported": "Xiaomi Protocol 暂不支持该设备。"
+    }
+  }
+}
