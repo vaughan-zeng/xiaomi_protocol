@@ -535,6 +535,7 @@ async def async_create_mi_device_and_coordinator(hass: HomeAssistant, entry: Con
     coordinator = coordinator_class(
         hass,
         _LOGGER,
+        config_entry=entry,
         name=device_name,
         update_method=update_method(hass, mi_device, model, other_key),
         # Polling interval. Will only be polled if there are subscribers.

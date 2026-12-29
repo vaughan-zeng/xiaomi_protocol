@@ -217,7 +217,7 @@ async def test_coordinator_failure_then_recovery(hass, model, stage):
         def __getattr__(self, key):
             return getattr(runner.current, key)
     update = _async_update_coordinator_miio_data(hass, DeviceProxy(), model, [])
-    coordinator = DataUpdateCoordinator(hass, logging.getLogger(__name__), name=model, update_method=update)
+    coordinator = DataUpdateCoordinator(hass, logging.getLogger(__name__), config_entry=None, name=model, update_method=update)
     await coordinator.async_refresh()
     assert coordinator.last_update_success
     baseline = coordinator.data.copy()
