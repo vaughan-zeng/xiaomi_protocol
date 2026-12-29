@@ -479,6 +479,10 @@ class ACPartnerClimate(BaseMiioClimate):
 
     async def _send_configuration(self):
         if self._ac_model is not None:
+            led = (self.coordinator.data or {}).get("led")
+            if not isinstance(led, bool) or not self.coordinator.last_update_success:
+                _LOGGER.warning("Cannot send AC configuration without a current LED state")
+                return False
             return await self._try_command(
                 "Sending new air conditioner configuration failed.",
                 self._device.ac_v3.send_configuration,
@@ -492,7 +496,7 @@ class ACPartnerClimate(BaseMiioClimate):
                 int(self._attr_target_temperature),
                 FanSpeed[self._attr_fan_mode.title()],
                 SwingMode[self._attr_swing_mode.title()],
-                Led_class.Off,
+                Led_class.On if led else Led_class.Off,
             )
         else:
             _LOGGER.error(

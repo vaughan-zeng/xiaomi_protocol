@@ -3460,8 +3460,7 @@ FEATURE_LUMI_GATEWAY_V3 = {
                 MediaPlayerEntityFeature.NEXT_TRACK |
                 MediaPlayerEntityFeature.SELECT_SOURCE |
                 MediaPlayerEntityFeature.TURN_ON |
-                MediaPlayerEntityFeature.TURN_OFF |
-                MediaPlayerEntityFeature.PLAY_MEDIA
+                MediaPlayerEntityFeature.TURN_OFF
             ),
             media_content_type = MediaType.MUSIC,
             app_name = "ximalaya",
@@ -3549,8 +3548,7 @@ FEATURE_LUMI_ACPARTNER_V3 = {
                 MediaPlayerEntityFeature.NEXT_TRACK |
                 MediaPlayerEntityFeature.SELECT_SOURCE |
                 MediaPlayerEntityFeature.TURN_ON |
-                MediaPlayerEntityFeature.TURN_OFF |
-                MediaPlayerEntityFeature.PLAY_MEDIA
+                MediaPlayerEntityFeature.TURN_OFF
             ),
             media_content_type = MediaType.MUSIC,
             app_name = "ximalaya",
@@ -4193,9 +4191,7 @@ FEATURE_ZHIMI_AIR_CONDITIONER_MA1 = {
             native_max_value=60,
             native_step=1,
             method={
-                "pre_command": [
-                    {"command": "set_vertical", "args": ["off"]},
-                ],
+                "pre_command": {"command": "set_vertical", "args": ["off"]},
                 "command": "set_ver_pos",
                 "args_template": lambda v: [int(v)],
             },

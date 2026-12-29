@@ -2,6 +2,16 @@
 
 All notable changes to **Xiaomi Protocol** are documented in this file.
 
+## [2026.12.29] - 2026-12-29
+### Fixed
+- Move gateway radio favorites pagination off the event loop and handle empty favorites safely.
+- Omit token fragments from logs, mask token input, validate its length, and allow manual and DHCP setup to retry with corrected input.
+- Correct fan preset writes, swing-angle pre-command handling, partial gateway/AC Partner fetch failures, and preservation of the current AC Partner LED state.
+
+### Changed
+- Remove the unimplemented arbitrary-media/TTS playback capability and its unused FFmpeg dependency; retain radio playback, source selection, volume and station controls.
+- Correct the supported-device list: CP5D remains supported; CP5 has not been validated for setup.
+
 ## [2026.12.24] - 2026-12-24
 ### Added
 - Initial public HACS- and `hassfest`-compliant release of **Xiaomi Protocol** for Home Assistant.

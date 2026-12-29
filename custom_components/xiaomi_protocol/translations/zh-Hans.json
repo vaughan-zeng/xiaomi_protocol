@@ -48,6 +48,8 @@
       }
     },
     "error": {
+      "invalid_token_format": "Token 必须由 32 个十六进制字符组成。",
+      "invalid_token_length": "Token 必须为 32 个字符。",
       "cannot_connect": "连接设备失败 (host:{host})",
       "unknown_device": "不支持的设备型号 (host:{host}, model:{model})，无法通过此集成配置。",
       "wrong_token": "校验失败，Token 错误 (host:{host})"

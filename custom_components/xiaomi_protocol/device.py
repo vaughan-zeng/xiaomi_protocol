@@ -124,7 +124,7 @@ class ConnectXiaomiProtocolDevice:
 
     async def async_connect_device(self, host, token):
         """Connect to the Xiaomi Protocol Device."""
-        _LOGGER.debug("Connect to Xiaomi Protocol device with host %s (token %s...)", host, token[:5])
+        _LOGGER.debug("Connect to Xiaomi Protocol device with host %s", host)
 
         try:
             self._device = Device(host, token)

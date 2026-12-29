@@ -1,16 +1,8 @@
 """Support for Xiaomi Protocol device."""
 import logging
-from typing import Any
 import datetime
 import aiohttp
-import shutil
 import asyncio
-from pathlib import Path
-import os
-import re
-from haffmpeg.core import HAFFmpeg
-from homeassistant.components import ffmpeg
-from homeassistant.components.ffmpeg import DATA_FFMPEG
 from miio import DeviceException
 
 from homeassistant.core import HomeAssistant, callback
@@ -22,9 +14,7 @@ from homeassistant.const import (
 )
 from homeassistant.components.media_player import (
     MediaPlayerEntity, 
-    MediaPlayerEntityFeature,
     MediaPlayerState,
-    MediaType,
 )
 from homeassistant.util import Throttle
 
@@ -49,8 +39,6 @@ _LOGGER = logging.getLogger(__name__)
 PLATFORM = Platform.MEDIA_PLAYER
 DATA_KEY = "media_player.xiaomi_protocol"
 UPDATE_STATION_LIST_INTERVAL = datetime.timedelta(minutes=15)
-DEFAULT_TTS_PATH = "tts"
-AUDIO_CACHE_DAYS = 7
 
 async def async_setup_entry(
     hass: HomeAssistant,
@@ -111,18 +99,9 @@ class MiioCoordinatedMediaPlayer(BaseMiioCoordinatedEntity, MediaPlayerEntity):
         self._attr_media_content_type = description.media_content_type
         self._attr_supported_features = description.supported_features
 
-        # self._get_prop = False
         self._virtual_off = True
         self._station_list_total = []
         self._favorites_station_list = []
-        # self._tts_base_path = self.hass.config.path(DEFAULT_TTS_PATH)
-        self._tts_base_path = None
-        # self._tts_path.mkdir(exist_ok=True)
-
-        # self._async_update_station_list()
-        # self._async_generate_source_list_on_demand()
-        # # self._async_get_tts_base_path()
-        # self._determine_entity_state()
 
 
     async def async_added_to_hass(self):
@@ -228,7 +207,9 @@ class MiioCoordinatedMediaPlayer(BaseMiioCoordinatedEntity, MediaPlayerEntity):
         page = 0
         while True:
             try:
-                channels = self._device.device.send("get_channels", {"start": page * 10})
+                channels = await self.hass.async_add_executor_job(
+                    self._device.device.send, "get_channels", {"start": page * 10}
+                )
 
                 if not (chs := channels.get("chs")):
                     if page == 0:
@@ -364,50 +345,6 @@ class MiioCoordinatedMediaPlayer(BaseMiioCoordinatedEntity, MediaPlayerEntity):
     #     await self.hass.async_add_executor_job(self.media_seek, position)
 
 
-    async def async_play_media(self, media_type: str, media_id: str, **kwargs) -> None:
-        _LOGGER.debug(
-            "Playing media: type=%s, id=%s, kwargs=%s",
-            media_type,
-            media_id,
-            kwargs,
-        )
-        try:
-            # Validate media type
-            if media_type != "music":
-                raise ValueError(f"Unsupported media type: {media_type}")
-
-            # Safely extract filename
-            filename = self._safe_extract_filename(media_id)
-
-            # Resolve paths
-            tts_dir = self.hass.config.path("tts")
-            www_dir = self.hass.config.path("www")
-            base_url = self._get_base_url()
-
-            # File handling and off-loop signature validation
-            src_mp3 = Path(tts_dir) / filename
-            await self.hass.async_add_executor_job(self._validate_extension, src_mp3)
-            tmp_aac = Path(tts_dir) / f"{filename.stem}.aac"
-            dst_aac = Path(www_dir) / tmp_aac.name
-
-            # Convert audio asynchronously
-            if not await self._async_convert_audio(src_mp3, tmp_aac):
-                raise RuntimeError("Audio conversion failed")
-
-            # Move converted file atomically
-            await self.hass.async_add_executor_job(shutil.move, str(tmp_aac), str(dst_aac))
-
-            # Download and play audio on gateway
-            if not await self._async_download_and_play(dst_aac, base_url):
-                raise RuntimeError("Playback failed")
-
-        except Exception as e:
-            self._log_error(e)
-            raise
-        finally:
-            await self._cleanup_temp_files([tmp_aac, dst_aac])
-
-
     async def async_select_source(self, source: str) -> None:
         """Select input source."""
         for i in range(len(self._attr_source_list)):
@@ -439,7 +376,7 @@ class MiioCoordinatedMediaPlayer(BaseMiioCoordinatedEntity, MediaPlayerEntity):
             _LOGGER.warning(
                 "No favorite radio stations found on %s. "
                 "Please favorite at least one station in the Mi Home app.",
-                self._friendly_name,
+                self.entity_id,
             )
             return
 
@@ -455,79 +392,3 @@ class MiioCoordinatedMediaPlayer(BaseMiioCoordinatedEntity, MediaPlayerEntity):
         new_station = self._favorites_station_list[new_index]
         return await self._try_command(
             f"Changed to {direction} track failed", self._device.device.send, "play_specify_fm", {'id': new_station["id"], 'type': 0})
-
-
-    def _safe_extract_filename(self, media_id: str) -> Path:
-        """Safely extract and validate filename from media_id."""
-        # Extract filename portion after tts_proxy/
-        if "tts_proxy/" not in media_id:
-            raise ValueError("Invalid media_id format")
-        
-        # Safely construct path with pathlib
-        filename = Path(media_id.split("tts_proxy/", 1)[1])
-        
-        # Defend against path traversal
-        if ".." in filename.parts:
-            raise ValueError("Path traversal detected")
-        
-        # Validate expected filename format
-        if not re.match(r"^[a-f0-9]{32}_[a-z]{2}_\d+_[a-z]+\.mp3$", filename.name):
-            raise ValueError("Invalid filename pattern")
-        
-        return filename
-
-    def _validate_extension(self, filename: Path) -> None:
-        """Validate file extension and audio header signature."""
-        allowed_extensions = {'.mp3', '.aac', '.wav'}
-        
-        # Check allowed file extensions
-        if filename.suffix.lower() not in allowed_extensions:
-            raise ValueError(f"Unsupported file type: {filename.suffix}")
-        
-        # Verify actual audio file header bytes
-        with open(filename, 'rb') as f:
-            header = f.read(16)
-            if not header.startswith(b'ID3') and not header.startswith(b'\xFF\xFB'):
-                raise ValueError("Invalid audio file signature")
-
-    async def _async_convert_audio(self, input_path: Path, output_path: Path) -> bool:
-        """Convert audio to AAC asynchronously using ffmpeg."""
-        ffmpeg = HAFFmpeg(self.hass.data[DATA_FFMPEG].binary)
-        return await ffmpeg.async_run(
-            input_source=str(input_path),
-            output=str(output_path),
-            extra_cmd="-vn -c:a aac -strict -2 -b:a 64K -y".split(),
-            timeout=30
-        )
-
-    async def _async_download_and_play(self, audio_path: Path, base_url: str) -> bool:
-        """Download audio onto gateway and play."""
-        music_id = 99999  # User music slot ID
-        url = f"{base_url}/local/{audio_path.name}"
-        
-        # Send download command
-        if not await self._async_send_command("download_user_music", [music_id, url]):
-            return False
-
-        # Poll download progress with timeout
-        try:
-            async with asyncio.timeout(30):
-                while not await self._async_check_download(music_id):
-                    await asyncio.sleep(1)
-        except TimeoutError:
-            _LOGGER.warning("Download timeout")
-            return False
-
-        # Play downloaded audio
-        return await self._async_send_command("play_music", [music_id])
-
-    async def _async_check_download(self, music_id: int) -> bool:
-        """Check gateway download progress."""
-
-        result = await self._try_command(
-            "Get download progress failed", 
-            self._device.device.send, "get_download_progress", [music_id]
-        )
-        return result.get(str(music_id)) == 100
-
-

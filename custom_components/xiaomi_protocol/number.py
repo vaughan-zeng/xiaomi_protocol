@@ -134,12 +134,13 @@ class MiioCoordinatedNumber(BaseMiioCoordinatedEntity, NumberEntity):
             args = pre_command.get("args", [])
             log_msg = f"Pre-command '{command}' - {args} for {self.entity_id} failed"
 
-            await self._try_command(
+            if not await self._try_command(
                 log_msg,
                 self._device.send,
                 command,
                 args
-            )
+            ):
+                return
 
         command = method_info["command"]
         args = method_info["args_template"](value)

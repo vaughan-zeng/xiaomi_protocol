@@ -7,6 +7,7 @@ from homeassistant import config_entries
 from homeassistant.helpers.service_info.dhcp import DhcpServiceInfo
 from homeassistant.data_entry_flow import FlowResult
 from homeassistant.helpers.device_registry import format_mac
+from homeassistant.helpers.selector import TextSelector, TextSelectorConfig, TextSelectorType
 from homeassistant.const import (
     CONF_HOST,
     CONF_NAME,
@@ -39,12 +40,6 @@ from .device import ConnectXiaomiProtocolDevice
 _LOGGER = logging.getLogger(__name__)
 
 
-DEVICE_CONFIG = vol.Schema({
-    vol.Required(CONF_HOST): str,
-    vol.Required(CONF_TOKEN): vol.All(str, vol.Length(min=32, max=32)),
-    vol.Optional(CONF_NAME): str,
-})
-
 FUNC_CONFIG_SCHEMA = vol.Schema({
     vol.Optional(CONF_HEATING_MODE, default=False, description="Enable heating function"): bool,
     vol.Optional(CONF_TEMP_SENSOR, default="", description="Temperature sensor entity ID"): str,
@@ -67,24 +62,45 @@ class XiaomiProtocolFlowHandler(config_entries.ConfigFlow, domain = DOMAIN):
         self.model = None
         self._name = None
         self._cached_device_info = None
+        self._input_step = "user"
 
+
+    def _show_input_form(self, errors=None, model=None):
+        """Show the original input step, retaining non-secret input only."""
+        host = vol.Required(CONF_HOST, default=self.host) if self.host else vol.Required(CONF_HOST)
+        name = vol.Optional(CONF_NAME, description={"suggested_value": self._name}) if self._name else vol.Optional(CONF_NAME)
+        schema = vol.Schema({
+            host: str,
+            vol.Required(CONF_TOKEN): TextSelector(TextSelectorConfig(type=TextSelectorType.PASSWORD)),
+            name: str,
+        })
+        return self.async_show_form(
+            step_id=self._input_step,
+            data_schema=schema,
+            errors=errors or {},
+            description_placeholders={"host": self.host or "", "name": self.hostname or "", "model": model or ""},
+        )
+
+    async def _async_input(self, step, user_input):
+        self._input_step = step
+        if user_input is None:
+            return self._show_input_form()
+        self.host = user_input[CONF_HOST]
+        self._name = user_input.get(CONF_NAME) or None
+        self.token = user_input[CONF_TOKEN]
+        self._cached_device_info = None
+        if not isinstance(self.token, str) or len(self.token) != 32:
+            return self._show_input_form({CONF_TOKEN: "invalid_token_length"})
+        if any(char not in "0123456789abcdefABCDEF" for char in self.token):
+            return self._show_input_form({CONF_TOKEN: "invalid_token_format"})
+        if not self.host.strip():
+            return self._show_input_form({"base": "cannot_connect"})
+        _LOGGER.debug("Config flow for host %s", self.host)
+        return await self.async_step_device()
 
     async def async_step_user(self, user_input: dict[str, Any] | None = None) -> FlowResult:
-        """Handle a flow initialized by the user."""
-        # Invoked when a user initiates a flow via the user interface or when discovered 
-        # and the matching and discovery step are not defined.
-
-        errors: dict[str, str] = {}
-        if user_input is not None:
-
-            self.host = user_input[CONF_HOST]
-            self.token = user_input[CONF_TOKEN]
-            self._name = user_input[CONF_NAME] if user_input.get(CONF_NAME) else None
-            _LOGGER.debug("User config flow for host %s (token %s...)", self.host, self.token[:5])
-
-            return await self.async_step_device()
-
-        return self.async_show_form(step_id="user", data_schema=DEVICE_CONFIG, errors=errors)
+        """Handle a user-initiated flow."""
+        return await self._async_input("user", user_input)
 
 
     async def async_step_dhcp(self, discovery_info: DhcpServiceInfo) -> FlowResult:
@@ -106,30 +122,8 @@ class XiaomiProtocolFlowHandler(config_entries.ConfigFlow, domain = DOMAIN):
 
 
     async def async_step_dhcp_discovery(self, user_input: dict[str, Any] | None = None) -> FlowResult:
-
-        errors = {}
-        if user_input is not None:
-
-            self.host = user_input[CONF_HOST]
-            self.token = user_input[CONF_TOKEN]
-            self._name = user_input[CONF_NAME] if user_input.get(CONF_NAME) else None
-            _LOGGER.debug("DHCP discovery config flow for host %s (token %s...)", self.host, self.token[:5])
-
-            return await self.async_step_device()
-
-        data_schema = vol.Schema({
-            vol.Required(CONF_HOST, default=self.host): str,
-            vol.Required(CONF_TOKEN): vol.All(str, vol.Length(min=32, max=32)),
-            vol.Optional(CONF_NAME): str,
-        })
-        return self.async_show_form(
-            step_id="dhcp_discovery", 
-            data_schema=data_schema, 
-            errors=errors,
-            description_placeholders={
-                "name": self.hostname,
-            },
-        )
+        """Handle DHCP discovery confirmation."""
+        return await self._async_input("dhcp_discovery", user_input)
 
 
     async def async_step_device(self, user_input=None):
@@ -140,17 +134,12 @@ class XiaomiProtocolFlowHandler(config_entries.ConfigFlow, domain = DOMAIN):
         if not self._cached_device_info:
             errors, self._cached_device_info = await self._async_validate_device()
             if errors:
-                return self.async_show_form(step_id="device", errors=errors)
+                return self._show_input_form(errors)
 
         # Ensure device_info exists and is valid
         if not self._cached_device_info:
             errors["base"] = "cannot_connect"
-            return self.async_show_form(
-                step_id="device",
-                data_schema=DEVICE_CONFIG,
-                errors=errors,
-                description_placeholders={"host": self.host}
-            )
+            return self._show_input_form(errors)
 
         # Extract key device metadata in a single pass
         self.model = self._cached_device_info.model
@@ -158,12 +147,8 @@ class XiaomiProtocolFlowHandler(config_entries.ConfigFlow, domain = DOMAIN):
 
         # Validate supported device model
         if self.model not in MODELS:
-            return self.async_show_form(
-                step_id="device",
-                data_schema=DEVICE_CONFIG,
-                errors={"base": "unknown_device"},
-                description_placeholders={"host": self.host, "model": self.model}
-            )
+            self._cached_device_info = None
+            return self._show_input_form({"base": "unknown_device"}, self.model)
 
         # Set device name (default or user-provided)
         self.use_default_name_flag = self._name is None

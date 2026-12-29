@@ -29,7 +29,7 @@ A local-polling Home Assistant custom integration for Xiaomi **miio** and **MIoT
 | | `chuangmi.plug.v3` | Mi Smart Plug V3 (USB) |
 | | `cuco.plug.cp1` / `cuco.plug.cp2` | Gosund Smart Plug CP1 / CP2 (16A) |
 | | `cuco.plug.co3d` / `iot.plug.jdls1` | 86 Wall Smart Outlet |
-| | `cuco.plug.cp5` / `cuco.plug.cp5d` | Gosund Smart Power Strip |
+| | `cuco.plug.cp5d` | Gosund Smart Power Strip |
 | **Vacuums** | `roborock.vacuum.a23` | Roborock Vacuum Mop (incl. clean stats & last clean details) |
 | | `rockrobo.vacuum.v1` | Mi Robot Vacuum Gen 1 (incl. clean stats & last clean details) |
 | **Climate & Fans** | `lumi.acpartner.v3` | Aqara Air Conditioning Companion V3 (supports external temp/humidity sensors) |

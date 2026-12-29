@@ -48,6 +48,8 @@
       }
     },
     "error": {
+      "invalid_token_format": "The token must contain only hexadecimal characters.",
+      "invalid_token_length": "The token must be exactly 32 characters.",
       "cannot_connect": "Failed to connect (host:{host})",
       "unknown_device": "The device (host:{host}, model:{model}) is not supported, unable to set up via config flow.",
       "wrong_token": "Checksum error, wrong token (host:{host})"

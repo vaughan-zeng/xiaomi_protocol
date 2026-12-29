@@ -174,7 +174,7 @@ class LANMIoTCoordinatedFan(BaseLANMIoTCoordinatedEntity, FanEntity):
 
     async def async_set_preset_mode(self, preset_mode: str) -> None:
         """Set the preset mode of the fan."""
-        _preset_code = ""
+        _preset_code = DmakerFanPresetModeCode[PresetMode(preset_mode).name].value
 
         success = await self._try_command(
             "Setting fan speed of the miio device failed.",

@@ -198,9 +198,10 @@ async def _fetch_lumi_gateway_v3(hass, device, model):
         # _LOGGER.debug("Host %s, %s, alarm & illumination status_list: %s", device.device.ip, model, response)
         device_state['alarm'] = response[0]
         device_state['illumination'] = response[1]
-    except Exception as e:
-        _LOGGER.error("Host %s, %s, alarm & illumination status_error: %s", device.device.ip, model, str(e))
-
+    except (DeviceException, asyncio.TimeoutError):
+        raise
+    except Exception as err:
+        raise UpdateFailed(f"{model}: invalid alarm/illumination response") from err
     # Radio module
     try:
         response = await hass.async_add_executor_job(device.device.send, "get_prop_fm",[])
@@ -210,11 +211,10 @@ async def _fetch_lumi_gateway_v3(hass, device, model):
         device_state['current_progress'] = response['current_progress']
         device_state['current_volume'] = response['current_volume']
         device_state['current_status'] = response['current_status']
-    except Exception as e:
-        # device_state['radio_error'] = str(e)
-        _LOGGER.error("Host %s, %s, raw radio response: %s", device.device.ip, model, repr(response))
-        _LOGGER.error("Host %s, %s, radio status_error: %s", device.device.ip, model, str(e))
-        
+    except (DeviceException, asyncio.TimeoutError):
+        raise
+    except Exception as err:
+        raise UpdateFailed(f"{model}: invalid radio response") from err
     # Light state
     # mi_device = Gateway(device.ip, device.token)
     try:
@@ -227,10 +227,12 @@ async def _fetch_lumi_gateway_v3(hass, device, model):
 
         _LOGGER.debug("Host %s, %s, lumi_gateway_v3 all device_state: %s", device.device.ip, model, device_state)
 
-    except Exception as e:
-        # device_state['light_error'] = str(e)
-        _LOGGER.error("Host %s, %s, light status_error: %s", device.device.ip, model, str(e))
-
+    except (DeviceException, asyncio.TimeoutError):
+        raise
+    except Exception as err:
+        raise UpdateFailed(f"{model}: invalid light response") from err
+    if any(device_state[key] is None for key in ("illumination", "current_volume", "brightness", "rgb", "is_on", "alarm")):
+        raise UpdateFailed(f"{model}: incomplete device response")
     return device_state
 
 
@@ -241,9 +243,10 @@ async def _fetch_lumi_acpartner_v3(hass, device, model):
         response = await hass.async_add_executor_job(device.device.send, "get_prop", ["arming"])
         # _LOGGER.debug("Host %s, %s, alarm & illumination status_list: %s", device.device.ip, model, response)
         device_state['alarm'] = response[0]
-    except Exception as e:
-        _LOGGER.error("Host %s, %s, alarm status_error: %s", device.device.ip, model, str(e))
-        
+    except (DeviceException, asyncio.TimeoutError):
+        raise
+    except Exception as err:
+        raise UpdateFailed(f"{model}: invalid alarm response") from err
     # Radio module
     try:
         response = await hass.async_add_executor_job(device.device.send, "get_prop_fm",[])
@@ -253,9 +256,10 @@ async def _fetch_lumi_acpartner_v3(hass, device, model):
         device_state['current_progress'] = response['current_progress']
         device_state['current_volume'] = response['current_volume']
         device_state['current_status'] = response['current_status']
-    except Exception as e:
-        _LOGGER.error("Host %s, %s, radio status_error: %s", device.device.ip, model, str(e))
-        
+    except (DeviceException, asyncio.TimeoutError):
+        raise
+    except Exception as err:
+        raise UpdateFailed(f"{model}: invalid radio response") from err
     # Socket and AC state
     # mi_device = AirConditioningCompanionV3(device.ip, device.token)
     try:
@@ -301,9 +305,12 @@ async def _fetch_lumi_acpartner_v3(hass, device, model):
 
         _LOGGER.debug("Host %s, %s, lumi_acpartner_v3 all device_state: %s", device.device.ip, model, device_state)
 
-    except Exception as e:
-        _LOGGER.error("Host %s, %s, plug & AC status_error: %s", device.device.ip, model, str(e))
-
+    except (DeviceException, asyncio.TimeoutError):
+        raise
+    except Exception as err:
+        raise UpdateFailed(f"{model}: invalid AC/socket response") from err
+    if any(device_state[key] is None for key in ("current_volume", "air_condition_model", "led", "power_socket", "load_power", "is_on", "power", "mode", "fan_speed", "swing_mode", "target_temperature", "alarm")):
+        raise UpdateFailed(f"{model}: incomplete device response")
     return device_state
 
 async def _fetch_chunmi_juicer_a1(hass, device, model):
@@ -475,7 +482,7 @@ async def async_create_mi_device_and_coordinator(hass: HomeAssistant, entry: Con
     mi_device: MiioDevice | MiioCompositeDevice | None = None
     coordinator_class: type[DataUpdateCoordinator[Any]] = DataUpdateCoordinator
 
-    _LOGGER.debug("Initializing xiaomi protocol device with Host %s, %s (token %s...)", host, model, token[:5])
+    _LOGGER.debug("Initializing xiaomi protocol device with host %s, %s", host, model)
 
     if MODELS[model][PROTOCOL] == "miot":
         update_method = _async_update_coordinator_miot_data
