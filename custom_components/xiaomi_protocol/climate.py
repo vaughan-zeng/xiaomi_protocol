@@ -29,6 +29,7 @@ from homeassistant.components.climate import (
     ClimateEntity,
     HVACMode,
     HVACAction,
+    PRESET_NONE,
 )
 
 from .const import (
@@ -585,7 +586,7 @@ class ZhiMiMiioAirConditioner(BaseMiioClimate):
         elif comfort == "on":
             preset_mode = "comfort"
         else:
-            preset_mode = "none"
+            preset_mode = PRESET_NONE
         self._attr_preset_mode = preset_mode
 
         self._attr_target_temperature = self._extract_value_from_attribute(data, "st_temp_dec") / 10
@@ -695,7 +696,7 @@ class ZhiMiMiioAirConditioner(BaseMiioClimate):
     async def async_set_preset_mode(self, preset_mode):
         """Set new target preset mode."""
         self._attr_preset_mode = preset_mode
-        if preset_mode == "none":
+        if preset_mode == PRESET_NONE:
             result_silent = await self._try_command("Set preset mode failed",
                 self._device.send, "set_silent", ["off"]
             )

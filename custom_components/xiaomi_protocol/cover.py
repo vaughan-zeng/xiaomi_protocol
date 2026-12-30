@@ -9,7 +9,7 @@ from homeassistant.const import (
     CONF_MODEL,
     Platform,
 )
-from homeassistant.components.cover import CoverEntity
+from homeassistant.components.cover import CoverEntity, CoverEntityFeature
 
 from .const import (
     DOMAIN,
@@ -83,20 +83,23 @@ class LANMIoTCoordinatedCover(BaseLANMIoTCoordinatedEntity, CoverEntity):
         """Initialize the LAN MIoT Cover."""
         super().__init__(device, entry, unique_id, coordinator, description)
 
+        # This device supports only discrete motor commands, not a
+        # requested position. Report position without advertising a slider.
+        self._attr_supported_features = (
+            CoverEntityFeature.OPEN | CoverEntityFeature.CLOSE | CoverEntityFeature.STOP
+        )
         self._position = position
         self._set_position: int | None = None
         self._requested_closing = True
         self._unsub_listener_cover: CALLBACK_TYPE | None = None
         self._is_opening = False
         self._is_closing = False
-        if position is None:
-            self._closed = True
-        else:
-            self._closed = position <= 0
+        self._closed = None if position is None else position <= 0
 
         self.down_value = 2
         self.up_value = 1
         self.pause_value = 0
+        self._determine_entity_state()
 
 
     @property
@@ -105,7 +108,7 @@ class LANMIoTCoordinatedCover(BaseLANMIoTCoordinatedEntity, CoverEntity):
         return self._position
 
     @property
-    def is_closed(self) -> bool:
+    def is_closed(self) -> bool | None:
         """Return if the cover is closed."""
         return self._closed
 
@@ -123,13 +126,14 @@ class LANMIoTCoordinatedCover(BaseLANMIoTCoordinatedEntity, CoverEntity):
         """Close the cover."""
 
         result = await self._try_command(
-            f"Close (motor up) the LAN MIoT Cover {self._name} failed.",
+            f"Close (motor down) the LAN MIoT Cover {self._name} failed.",
             self._device.send,
             'set_properties', [{"siid":self._siid, "piid":self._piid, "value":self.down_value}]
         )
 
         if result:
             self._is_closing = True
+            self._is_opening = False
             self._requested_closing = True
             self.async_write_ha_state()
 
@@ -137,13 +141,14 @@ class LANMIoTCoordinatedCover(BaseLANMIoTCoordinatedEntity, CoverEntity):
         """Open the cover."""
 
         result = await self._try_command(
-            f"Open (motor down) the LAN MIoT Cover {self._name} failed.",
+            f"Open (motor up) the LAN MIoT Cover {self._name} failed.",
             self._device.send,
             'set_properties', [{"siid":self._siid, "piid":self._piid, "value":self.up_value}]
         )
 
         if result:
             self._is_opening = True
+            self._is_closing = False
             self._requested_closing = False
             self.async_write_ha_state()
 
@@ -164,7 +169,11 @@ class LANMIoTCoordinatedCover(BaseLANMIoTCoordinatedEntity, CoverEntity):
     @callback
     def _handle_coordinator_update(self):
         """Fetch state from the device."""
-        # On state change the device doesn't provide the new state immediately.
+        self._determine_entity_state()
+        self.async_write_ha_state()
+
+    def _determine_entity_state(self):
+        """Interpret the motor position consistently with open/close."""
         cur_pos = self._extract_value_from_attribute(
             self.coordinator.data, "Position"
         )
@@ -175,16 +184,17 @@ class LANMIoTCoordinatedCover(BaseLANMIoTCoordinatedEntity, CoverEntity):
 
         if cur_pos == 1:
             self._position = 100
-            self._closed = True
+            self._closed = False
             self._is_closing = False
             self._is_opening = False
         elif cur_pos == 2:
             self._position = 0
-            self._closed = False
+            self._closed = True
             self._is_closing = False
             self._is_opening = False
         elif cur_pos == 0:
             self._position = 50
+            self._closed = False
             if status == 0 or status == 3:
                 self._is_closing = False
                 self._is_opening = False
@@ -194,8 +204,6 @@ class LANMIoTCoordinatedCover(BaseLANMIoTCoordinatedEntity, CoverEntity):
             elif status == 2:
                 self._is_closing = True
                 self._is_opening = False
-
-        self.async_write_ha_state()
 
 
 class MiioCoordinatedCover(BaseMiioCoordinatedEntity, CoverEntity):

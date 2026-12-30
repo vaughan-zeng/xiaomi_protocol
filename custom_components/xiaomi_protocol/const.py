@@ -119,7 +119,7 @@ class YeelinkFanSpeedCode(int, Enum):
 
 class PresetMode(str, Enum):
 # Possible preset state
-    PRESET_NONE = "None"
+    PRESET_NONE = "none"
     PRESET_ECO = "energy-saving"
     PRESET_AWAY = "away"
     PRESET_BOOST = "boost"

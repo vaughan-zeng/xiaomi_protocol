@@ -243,3 +243,189 @@ async def test_ac_config_preserves_led(led, fresh):
     else:
         assert result
         assert fake._try_command.await_args.args[-1] == (Led.On if led else Led.Off)
+
+# Round 2: use real HA entity classes and registered model descriptions.
+# No actual network/device I/O is performed.
+def round2_entity(hass, model, platform, cls, data):
+    from homeassistant.const import (
+        CONF_MODEL, CONF_MAC, ATTR_MANUFACTURER, ATTR_SW_VERSION, ATTR_HW_VERSION,
+    )
+    from custom_components.xiaomi_protocol.const import CONF_USE_DEFAULT_NAME_FLAG
+
+    entry = SimpleNamespace(
+        unique_id="round2", title="Round 2 test",
+        data={CONF_MODEL: model, CONF_MAC: "02:11:22:33:44:55",
+              ATTR_MANUFACTURER: "Test", ATTR_SW_VERSION: "1",
+              ATTR_HW_VERSION: "1", CONF_USE_DEFAULT_NAME_FLAG: False},
+    )
+    coordinator = DataUpdateCoordinator(
+        hass, logging.getLogger(__name__), config_entry=None, name=model,
+    )
+    coordinator.data = data
+    simulated = SimpleNamespace(send=Mock(), device=SimpleNamespace(send=Mock()))
+    entity = cls(simulated, entry, "round2-entity", coordinator,
+                 MODEL_COR_FEATURE_MAP[model][platform][0])
+    entity.hass = hass
+    entity._try_command = AsyncMock(return_value=True)
+    entity.async_write_ha_state = Mock()
+    return entity
+
+
+@pytest.mark.parametrize("external_update", [False, True])
+@pytest.mark.parametrize("attribute", ["brightness", "color"])
+async def test_gateway_light_preserves_other_attribute(hass, external_update, attribute):
+    from homeassistant.components.light import ATTR_BRIGHTNESS, ATTR_HS_COLOR
+    from homeassistant.util.color import color_hs_to_RGB
+    from miio.utils import brightness_and_color_to_int
+    from custom_components.xiaomi_protocol.light import MiioGatewayCoordinatedLight
+
+    entity = round2_entity(
+        hass, "lumi.gateway.v3", Platform.LIGHT, MiioGatewayCoordinatedLight,
+        {"is_on": True, "brightness": 27, "rgb": (14, 90, 183)},
+    )
+    expected_pct, expected_rgb = 27, (14, 90, 183)
+    if external_update:
+        expected_pct, expected_rgb = 63, (194, 44, 119)
+        entity.coordinator.data = {
+            "is_on": True, "brightness": expected_pct, "rgb": expected_rgb,
+        }
+        entity._handle_coordinator_update()
+    if attribute == "brightness":
+        expected_pct = 50
+        await entity.async_turn_on(**{ATTR_BRIGHTNESS: 128})
+    else:
+        expected_rgb = color_hs_to_RGB(120, 100)
+        await entity.async_turn_on(**{ATTR_HS_COLOR: (120, 100)})
+    assert entity._try_command.await_args.args[2:] == (
+        "set_rgb", [brightness_and_color_to_int(expected_pct, expected_rgb)]
+    )
+    assert entity._brightness_pct == expected_pct
+    assert entity._rgb == expected_rgb
+
+
+@pytest.mark.parametrize("external_rgb", [(18, 102, 219), (220, 52, 17)])
+async def test_gateway_light_keeps_nonzero_brightness_when_off(hass, external_rgb):
+    from miio.utils import brightness_and_color_to_int
+    from custom_components.xiaomi_protocol.light import MiioGatewayCoordinatedLight
+
+    entity = round2_entity(
+        hass, "lumi.gateway.v3", Platform.LIGHT, MiioGatewayCoordinatedLight,
+        {"is_on": True, "brightness": 37, "rgb": (18, 102, 219)},
+    )
+    await entity.async_turn_off()
+    assert entity._try_command.await_args.args[2:] == (
+        "set_rgb", [brightness_and_color_to_int(0, (18, 102, 219))]
+    )
+    entity.coordinator.data = {"is_on": False, "brightness": 0, "rgb": external_rgb}
+    entity._handle_coordinator_update()
+    assert not entity.is_on
+    assert entity._brightness_pct == 37
+    assert entity._rgb == external_rgb
+    await entity.async_turn_on()
+    assert entity._try_command.await_args.args[2:] == (
+        "set_rgb", [brightness_and_color_to_int(37, external_rgb)]
+    )
+    assert entity.is_on
+
+
+async def test_gateway_light_failed_write_keeps_observed_attributes(hass):
+    from homeassistant.components.light import ATTR_BRIGHTNESS
+    from custom_components.xiaomi_protocol.light import MiioGatewayCoordinatedLight
+
+    entity = round2_entity(
+        hass, "lumi.gateway.v3", Platform.LIGHT, MiioGatewayCoordinatedLight,
+        {"is_on": True, "brightness": 42, "rgb": (10, 20, 30)},
+    )
+    entity._try_command.return_value = False
+    await entity.async_turn_on(**{ATTR_BRIGHTNESS: 200})
+    assert entity._brightness_pct == 42
+    assert entity._rgb == (10, 20, 30)
+    entity.async_write_ha_state.assert_not_called()
+
+
+@pytest.mark.parametrize("silent,comfort,expected", [
+    ("on", "off", "sleep"), ("off", "on", "comfort"),
+    ("on", "on", "rest"), ("off", "off", "none"),
+])
+async def test_zhimi_can_cancel_advertised_preset(hass, silent, comfort, expected):
+    from homeassistant.components.climate import PRESET_NONE
+    from custom_components.xiaomi_protocol.climate import ZhiMiMiioAirConditioner
+
+    entity = round2_entity(
+        hass, "zhimi.aircondition.ma1", Platform.CLIMATE, ZhiMiMiioAirConditioner,
+        {"power": "on", "speed_level": 3, "mode": "cooling",
+         "vertical_swing": "off", "silent": silent, "comfort": comfort,
+         "st_temp_dec": 265, "ptc_rt": "off", "temp_dec": 258,
+         "vertical_rt": 9, "lcd_level": 1, "volume": "on", "compressor_frq": 0},
+    )
+    assert entity.preset_mode == expected
+    assert PRESET_NONE == "none" and PRESET_NONE in entity.preset_modes
+    assert "None" not in entity.preset_modes
+    await entity.async_set_preset_mode(PRESET_NONE)
+    assert [call.args[2:] for call in entity._try_command.await_args_list] == [
+        ("set_silent", ["off"]), ("set_comfort", ["off"]),
+    ]
+    assert entity.preset_mode == PRESET_NONE
+    entity.async_write_ha_state.assert_called_once()
+
+
+@pytest.mark.parametrize("position,status,percent,closed,opening,closing", [
+    (1, 0, 100, False, False, False),
+    (2, 0, 0, True, False, False),
+    (0, 0, 50, False, False, False),
+    (0, 1, 50, False, True, False),
+    (0, 2, 50, False, False, True),
+    (0, 3, 50, False, False, False),
+])
+async def test_dryer_position_and_supported_features(hass, position, status, percent, closed, opening, closing):
+    from homeassistant.components.cover import CoverEntityFeature
+    from custom_components.xiaomi_protocol.cover import LANMIoTCoordinatedCover
+
+    entity = round2_entity(
+        hass, "hyd.airer.znlyj1", Platform.COVER, LANMIoTCoordinatedCover,
+        {"Position": position, "Status": status},
+    )
+    def check():
+        assert entity.current_cover_position == percent
+        assert entity.is_closed is closed
+        assert entity.is_opening is opening
+        assert entity.is_closing is closing
+        assert entity.supported_features == (
+            CoverEntityFeature.OPEN | CoverEntityFeature.CLOSE | CoverEntityFeature.STOP
+        )
+        assert not entity.supported_features & CoverEntityFeature.SET_POSITION
+    check()
+    entity.coordinator.data = {"Position": 2 if position != 2 else 1, "Status": 0}
+    entity._handle_coordinator_update()
+    entity.coordinator.data = {"Position": position, "Status": status}
+    entity._handle_coordinator_update()
+    check()
+
+
+async def test_dryer_commands_and_direction_reversal(hass):
+    from custom_components.xiaomi_protocol.cover import LANMIoTCoordinatedCover
+
+    entity = round2_entity(
+        hass, "hyd.airer.znlyj1", Platform.COVER, LANMIoTCoordinatedCover,
+        {"Position": 1, "Status": 0},
+    )
+    await entity.async_close_cover()
+    assert entity.is_closing and not entity.is_opening
+    assert entity._try_command.await_args.args[2:] == (
+        "set_properties", [{"siid": entity._siid, "piid": entity._piid, "value": 2}],
+    )
+    entity.coordinator.data = {"Position": 2, "Status": 0}
+    entity._handle_coordinator_update()
+    assert entity.is_closed and not entity.is_closing
+    await entity.async_open_cover()
+    assert entity.is_opening and not entity.is_closing
+    assert entity._try_command.await_args.args[2:] == (
+        "set_properties", [{"siid": entity._siid, "piid": entity._piid, "value": 1}],
+    )
+    await entity.async_close_cover()
+    assert entity.is_closing and not entity.is_opening
+    await entity.async_stop_cover()
+    assert not entity.is_closing and not entity.is_opening
+    assert entity._try_command.await_args.args[2:] == (
+        "set_properties", [{"siid": entity._siid, "piid": entity._piid, "value": 0}],
+    )

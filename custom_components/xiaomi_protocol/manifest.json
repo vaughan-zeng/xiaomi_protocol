@@ -53,5 +53,5 @@
     "python-miio>=0.5.12",
     "micloud>=0.5"
   ],
-  "version": "2026.12.29"
+  "version": "2026.12.30"
 }

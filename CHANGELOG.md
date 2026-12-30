@@ -2,6 +2,12 @@
 
 All notable changes to **Xiaomi Protocol** are documented in this file.
 
+## [2026.12.30] - 2026-12-30
+### Fixed
+- Preserve the gateway light's current color and brightness when changing only one attribute; retain the last nonzero brightness when turned off.
+- Expose the canonical Home Assistant `none` preset for the ZhiMi air conditioner so both sleep and comfort can be disabled.
+- Correct the clothes dryer cover's open/closed state, including initial and intermediate positions, and advertise only open, close and stop controls.
+
 ## [2026.12.29] - 2026-12-29
 ### Fixed
 - Move gateway radio favorites pagination off the event loop and handle empty favorites safely.
