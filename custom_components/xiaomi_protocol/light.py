@@ -303,13 +303,12 @@ class MiioGatewayCoordinatedLight(BaseMiioCoordinatedEntity, LightEntity):
         data = self.coordinator.data
         self._attr_is_on = self._extract_value_from_attribute(data, self._key)
 
-        # The gateway uses a combined RGB/brightness command. Keep both
-        # components synchronized even when the light is off. Brightness 0
-        # means off, not a new selected brightness for the next turn-on.
-        brightness_pct = self._extract_value_from_attribute(data, 'brightness')
-        if brightness_pct > 0:
-            self._brightness_pct = brightness_pct
-        self._rgb = tuple(self._extract_value_from_attribute(data, 'rgb'))
+        # The gateway uses a combined RGB/brightness command. Its off
+        # response contains zero brightness and black RGB, not the last
+        # selected color. Only refresh the remembered values while on.
+        if self._attr_is_on:
+            self._brightness_pct = self._extract_value_from_attribute(data, 'brightness')
+            self._rgb = tuple(self._extract_value_from_attribute(data, 'rgb'))
         self._attr_brightness = round(255 * self._brightness_pct / 100)
         self._attr_hs_color = color_util.color_RGB_to_hs(*self._rgb)
 

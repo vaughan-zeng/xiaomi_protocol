@@ -2,6 +2,10 @@
 
 All notable changes to **Xiaomi Protocol** are documented in this file.
 
+## [2026.12.30.1] - 2026-12-30
+### Fixed
+- Preserve the gateway light's last on-state color and brightness across off-state polls, including the documented all-zero response, so a plain turn-on restores the light instead of sending black.
+
 ## [2026.12.30] - 2026-12-30
 ### Fixed
 - Preserve the gateway light's current color and brightness when changing only one attribute; retain the last nonzero brightness when turned off.

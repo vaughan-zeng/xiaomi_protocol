@@ -303,8 +303,13 @@ async def test_gateway_light_preserves_other_attribute(hass, external_update, at
     assert entity._rgb == expected_rgb
 
 
-@pytest.mark.parametrize("external_rgb", [(18, 102, 219), (220, 52, 17)])
-async def test_gateway_light_keeps_nonzero_brightness_when_off(hass, external_rgb):
+@pytest.mark.parametrize("off_brightness,off_rgb", [
+    (0, (0, 0, 0)),  # Documented python-miio off response
+    (0, (18, 102, 219)),
+    (0, (220, 52, 17)),
+    (83, (220, 52, 17)),  # Ignore both fields while off
+])
+async def test_gateway_light_keeps_last_on_color_and_brightness(hass, off_brightness, off_rgb):
     from miio.utils import brightness_and_color_to_int
     from custom_components.xiaomi_protocol.light import MiioGatewayCoordinatedLight
 
@@ -316,14 +321,57 @@ async def test_gateway_light_keeps_nonzero_brightness_when_off(hass, external_rg
     assert entity._try_command.await_args.args[2:] == (
         "set_rgb", [brightness_and_color_to_int(0, (18, 102, 219))]
     )
-    entity.coordinator.data = {"is_on": False, "brightness": 0, "rgb": external_rgb}
-    entity._handle_coordinator_update()
-    assert not entity.is_on
-    assert entity._brightness_pct == 37
-    assert entity._rgb == external_rgb
+    entity.coordinator.data = {"is_on": False, "brightness": off_brightness, "rgb": off_rgb}
+    # More than one off poll must not overwrite the remembered on values.
+    for _ in range(2):
+        entity._handle_coordinator_update()
+        assert not entity.is_on
+        assert entity._brightness_pct == 37
+        assert entity._rgb == (18, 102, 219)
     await entity.async_turn_on()
     assert entity._try_command.await_args.args[2:] == (
-        "set_rgb", [brightness_and_color_to_int(37, external_rgb)]
+        "set_rgb", [brightness_and_color_to_int(37, (18, 102, 219))]
+    )
+    assert entity.is_on
+
+
+async def test_gateway_light_initially_off_uses_nonblack_default(hass):
+    from miio.utils import brightness_and_color_to_int
+    from custom_components.xiaomi_protocol.light import MiioGatewayCoordinatedLight
+
+    entity = round2_entity(
+        hass, "lumi.gateway.v3", Platform.LIGHT, MiioGatewayCoordinatedLight,
+        {"is_on": False, "brightness": 0, "rgb": (0, 0, 0)},
+    )
+    assert not entity.is_on
+    await entity.async_turn_on()
+    assert entity._try_command.await_args.args[2:] == (
+        "set_rgb", [brightness_and_color_to_int(100, (255, 255, 255))]
+    )
+    assert entity.is_on
+
+
+@pytest.mark.parametrize("attribute", ["brightness", "color"])
+async def test_gateway_light_partial_change_while_off(hass, attribute):
+    from homeassistant.components.light import ATTR_BRIGHTNESS, ATTR_HS_COLOR
+    from homeassistant.util.color import color_hs_to_RGB
+    from miio.utils import brightness_and_color_to_int
+    from custom_components.xiaomi_protocol.light import MiioGatewayCoordinatedLight
+
+    entity = round2_entity(
+        hass, "lumi.gateway.v3", Platform.LIGHT, MiioGatewayCoordinatedLight,
+        {"is_on": True, "brightness": 37, "rgb": (18, 102, 219)},
+    )
+    entity.coordinator.data = {"is_on": False, "brightness": 0, "rgb": (0, 0, 0)}
+    entity._handle_coordinator_update()
+    if attribute == "brightness":
+        expected_pct, expected_rgb = 50, (18, 102, 219)
+        await entity.async_turn_on(**{ATTR_BRIGHTNESS: 128})
+    else:
+        expected_pct, expected_rgb = 37, color_hs_to_RGB(120, 100)
+        await entity.async_turn_on(**{ATTR_HS_COLOR: (120, 100)})
+    assert entity._try_command.await_args.args[2:] == (
+        "set_rgb", [brightness_and_color_to_int(expected_pct, expected_rgb)]
     )
     assert entity.is_on
 
