@@ -2,6 +2,13 @@
 
 All notable changes to **Xiaomi Protocol** are documented in this file.
 
+## [2026.12.30.2] - 2026-12-30
+### Changed
+- Refresh the brand assets with a clear LAN badge and light/dark wordmarks.
+- Provide complete English and Simplified Chinese README files, emphasizing direct LAN-only control, 25 exact supported models, installation, token safety and project scope.
+- Document default Marketplace/HACS catalog inclusion and the catalog synchronization delay.
+- No changes to device behavior, protocols or supported models.
+
 ## [2026.12.30.1] - 2026-12-30
 ### Fixed
 - Preserve the gateway light's last on-state color and brightness across off-state polls, including the documented all-zero response, so a plain turn-on restores the light instead of sending black.
